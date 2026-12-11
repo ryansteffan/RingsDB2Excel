@@ -11,22 +11,37 @@ def main():
     # request_output = requests.get("https://ringsdb.com/api/public/card/01001", {})
 
     # Maps the table column names to the JSON keys of the request output.
+    # The "Starting Threat/Cost" column is a special case that will be handled separately.
     output_map = {
         "Card Type": "type_name",
-        "Sphere": "sphere_name",
-        "Name": "name",
+        "Card Name": "name",
+        "Copies": "quantity",
+        "Ability": "text",
         "Traits": "traits",
-        "Text": "text",
+        "Keywords": "keyword",
+        "Starting Threat/Cost": "REMOVE",
+        "WP": "willpower",
+        "A": "attack",
+        "D": "defense",
+        "HP": "health",
+        "Sphere": "sphere_name",
+        "Set": "packs",
         # "Flavor Text": "flavor",
-        "Unique?": "is_unique",
-        "Threat": "threat",
-        "Willpower": "willpower",
-        "Attack": "attack",
-        "Defense": "defense",
-        "Health": "health",
-        "Card Count": "quantity",
-        "Packs": "packs",
+        # "Unique?": "is_unique",
     }
+
+    # List of all of the keywords that are present on the cards.
+    keywords = [
+        "Sentinel.",
+        "Ranged.",
+        "Restricted.",
+        "Guarded (enemy or location).",
+        "Guarded (enemy).",
+        "Guarded (location).",
+        "Defense.",
+        "Surge.",
+        "Encounter.",
+    ]
 
     # List of packs to filter by that you own.
     # Pack codes can be found using get_packs.py
@@ -65,6 +80,9 @@ def main():
 
     output = {key: [] for key in output_map}
 
+    # Remove the "REMOVE" keys from the ouput map
+    output_map = {key: value for key, value in output_map.items() if value != "REMOVE"}
+
     # print(request_output.text)
 
     for item in request_output.json():
@@ -92,13 +110,42 @@ def main():
             .replace("  ", " ")
         )
 
+        # Add an astrix to for cards that are unique
+        if item["is_unique"]:
+            item["name"] = f"{item['name']}*"
+
+        # Extract the keywords from the text.
+        item["keyword"] = ""
+        for keyword in keywords:
+            if keyword in item["text"]:
+                if item["keyword"] == "":
+                    item["keyword"] = keyword
+                else:
+                    item["keyword"] += f" {keyword}"
+                item["text"] = item["text"].replace(keyword, "")
+        # Remove any starting \n from the text field.
+        item["text"] = item["text"].lstrip()
+        item["text"] = item["text"].lstrip("\n")
+        item["text"] = item["text"].lstrip()
+
+        # Get the cost and threat of the card
+        cost = item.get("cost", None)
+        threat = item.get("threat", None)
+
         if is_owned:
             for key, value in output_map.items():
                 try:
                     output[key].append(item[value])
                 except KeyError as e:
-                    output[key].append("N/A")
-                    print(f"KeyError: {e} for item {item['name']}")
+                    output[key].append(0)
+                    # print(f"KeyError: {e} for item {item['name']}")
+
+        if cost is not None:
+            output["Starting Threat/Cost"].append(cost)
+        elif threat is not None:
+            output["Starting Threat/Cost"].append(threat)
+        else:
+            output["Starting Threat/Cost"].append(0)
 
     # Write the output to a CSV file
     with open(csv_file_path, "w", newline="", encoding="utf-8") as csvfile:
