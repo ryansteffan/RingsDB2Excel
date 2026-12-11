@@ -129,23 +129,35 @@ def main():
         item["text"] = item["text"].lstrip()
 
         # Get the cost and threat of the card
-        cost = item.get("cost", None)
-        threat = item.get("threat", None)
+        cost = item.get("cost", 0)
+        threat = item.get("threat", 0)
+        # if item["name"] == "Flame of Anor" or cost == "X" or threat == "X":
+        try:
+            cost = int(cost)
+        except ValueError:
+            print(f"Cost is not an integer for card {item['name']}: {cost}")
+        try:
+            threat = int(threat)
+        except ValueError:
+            print(f"Threat is not an integer for card {item['name']}: {threat}")
 
         if is_owned:
+            if cost == "X" or threat == "X":
+                output["Starting Threat/Cost"].append("X")
+            elif cost == "-" or threat == "-":
+                output["Starting Threat/Cost"].append("-")
+            elif cost > 0:
+                output["Starting Threat/Cost"].append(cost)
+            elif threat > 0:
+                output["Starting Threat/Cost"].append(threat)
+            else:
+                output["Starting Threat/Cost"].append(0)
             for key, value in output_map.items():
                 try:
                     output[key].append(item[value])
                 except KeyError as e:
                     output[key].append(0)
-                    # print(f"KeyError: {e} for item {item['name']}")
-
-        if cost is not None:
-            output["Starting Threat/Cost"].append(cost)
-        elif threat is not None:
-            output["Starting Threat/Cost"].append(threat)
-        else:
-            output["Starting Threat/Cost"].append(0)
+                    print(f"KeyError: {e} for item {item['name']}")
 
     # Write the output to a CSV file
     with open(csv_file_path, "w", newline="", encoding="utf-8") as csvfile:
